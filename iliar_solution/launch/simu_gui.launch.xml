@@ -1,0 +1,14 @@
+<launch>
+    <arg name="circuit" default="circuit.sdf"/>
+    <arg name="world" default=""/>
+
+    <include file="$(find-pkg-share iliar_gazebo)/launch/simulation.launch.xml">
+        <arg name="circuit" value="$(var circuit)"/>
+        <arg name="world" value="$(var world)"/>
+        <arg name="gazebo_gui" value="true"/>
+    </include>
+
+    <include file="$(find-pkg-share iliar_gazebo)/launch/spawn_car.launch.xml"/>
+    <include file="$(find-pkg-share iliar_solution)/launch/rviz_gui.launch.xml"/>
+
+</launch>
