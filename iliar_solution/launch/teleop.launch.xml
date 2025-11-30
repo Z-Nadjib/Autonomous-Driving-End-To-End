@@ -1,0 +1,39 @@
+<launch>
+    <arg name="circuit" default="circuit.sdf"/>
+    <arg name="world" default=""/>
+
+    <arg name="max_steer" default="12.0"/>
+    <arg name="max_brake" default="5000.0"/>
+    <arg name="max_throttle" default="1.0"/>
+
+    <include file="$(find-pkg-share iliar_solution)/launch/simu_gui.launch.xml">
+        <arg name="circuit" value="$(var circuit)"/>
+        <arg name="world" value="$(var world)"/>
+    </include>
+
+    <node pkg="joy" exec="joy_node">
+        <param name="autorepeat_rate" value="20.0"/>
+        <param name="coalesce_interval" value="0.001"/> 
+    </node>
+
+    <node pkg="iliar_solution" exec="teleop_command">
+        
+        <remap from="steering_cmd" to="/audibot/steering_cmd"/>
+        <remap from="throttle_cmd" to="/audibot/throttle_cmd"/>
+        <remap from="brake_cmd"    to="/audibot/brake_cmd"/>
+        <remap from="gear_cmd"     to="/audibot/gear_cmd"/>
+
+        <param name="max_steer" value="$(var max_steer)"/>   
+        <param name="max_brake" value="$(var max_brake)"/>
+        <param name="max_throttle" value="$(var max_throttle)"/>
+
+        <param name="button_deadman" value="0"/> 
+        <param name="axis_steering" value="0"/>
+        <param name="axis_throttle" value="1"/>
+        <param name="button_gear_drive" value="3"/>
+        <param name="button_gear_reverse" value="1"/>
+
+    </node>
+</launch>
+
+

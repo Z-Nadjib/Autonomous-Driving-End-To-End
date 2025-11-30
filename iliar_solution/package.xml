@@ -4,11 +4,13 @@
   <name>iliar_solution</name>
   <version>0.0.0</version>
   <description>TODO: Package description</description>
-  <maintainer email="nadjib@todo.todo">nadjib</maintainer>
+  <maintainer email="vous@todo.todo">Your Name</maintainer>
   <license>TODO: License declaration</license>
 
   <depend>std_msgs</depend>
   <depend>iliar_gazebo</depend>
+  
+  <depend>sensor_msgs</depend>
 
   <test_depend>ament_copyright</test_depend>
   <test_depend>ament_flake8</test_depend>
