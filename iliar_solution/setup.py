@@ -30,6 +30,7 @@ setup(
     entry_points={
         'console_scripts': [
             'teleop_command = iliar_solution.teleop_command:main',
+            'record_dataset = iliar_solution.record_dataset:main',
         ],
     },
 )
