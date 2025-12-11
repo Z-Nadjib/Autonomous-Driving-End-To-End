@@ -1,28 +1,51 @@
 <launch>
-    <arg name="circuit" default="circuit.sdf"/>
-    <arg name="world" default=""/>
-
-    <arg name="max_steer" default="12.0"/>
+    <arg name="world_name" default="circuit1.sdf"/>
+    <arg name="circuit_name" default="circuit.sdf"/>
+    <arg name="world_path" default="$(find-pkg-share iliar_gazebo)/worlds/$(var world_name)"/>
+    <arg name="max_steer" default="0.6"/>
     <arg name="max_brake" default="5000.0"/>
-    <arg name="max_throttle" default="1.0"/>
+    <arg name="max_throttle" default="0.3"/>
     <arg name="dataset_path" default="/home/nadjib/Dataset/iliardataset"/>
 
+
     <include file="$(find-pkg-share iliar_solution)/launch/teleop.launch.xml">
-        <arg name="world" value="$(var world)"/>
-        <arg name="circuit" value="$(var circuit)"/>
+        <arg name="world" value="$(var world_path)"/>
+        <arg name="circuit" value="$(var circuit_name)"/>
         <arg name="max_steer" value="$(var max_steer)"/>
         <arg name="max_brake" value="$(var max_brake)"/>
         <arg name="max_throttle" value="$(var max_throttle)"/>
     </include>
 
+
     <node pkg="iliar_solution" exec="record_dataset" output="screen">
-        
         <remap from="/steering" to="/audibot/steering_cmd"/>
-        
         <remap from="/left_image"  to="/audibot/left_camera/image_raw/compressed"/>
         <remap from="/front_image" to="/audibot/front_camera/image_raw/compressed"/>
         <remap from="/right_image" to="/audibot/right_camera/image_raw/compressed"/>
         <param name="dataset_path" value="$(var dataset_path)"/>
     </node>
 
-    </launch>
+
+    <node 
+        pkg="iliar_solution" 
+        exec="path_publisher" 
+        output="screen" 
+        args="$(var world_path)">
+    </node>
+
+
+    <node pkg="iliar_solution" exec="dist_to_path" output="screen">
+        <param name="signed_distance" value="true"/>
+        <param name="base_frame" value="prius"/>
+    </node>
+
+
+    <node pkg="iliar_solution" exec="path_follower" output="screen">
+        <param name="target_dist_to_centerline" value="2.75"/> 
+        <param name="Kp" value="-0.8"/>
+        <param name="Kd" value="-0.5"/>
+        <param name="Ki" value="0.0"/>
+        <param name="throttle_val" value="0.10"/>
+    </node>
+
+</launch>

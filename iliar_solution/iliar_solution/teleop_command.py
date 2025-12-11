@@ -45,8 +45,8 @@ class TeleopNode(Node):
         '''  max_throttle : valeur max de gaz '''
         '''  max_brake : valeur max de frein '''
 
-        self.declare_parameter('max_steer', 12.0)
-        self.declare_parameter('max_throttle', 1.0)
+        self.declare_parameter('max_steer', 0.6)
+        self.declare_parameter('max_throttle', 0.3)
         self.declare_parameter('max_brake', 8000.0)
 
         ''' axis_steering : index de l'axe de direction sur la manette (horizontal) '''

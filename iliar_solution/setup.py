@@ -31,6 +31,9 @@ setup(
         'console_scripts': [
             'teleop_command = iliar_solution.teleop_command:main',
             'record_dataset = iliar_solution.record_dataset:main',
+            'path_publisher = iliar_solution.path_publisher:main',
+            'dist_to_path = iliar_solution.dist_to_path:main',
+            'path_follower = iliar_solution.path_follower:main',
         ],
     },
 )
