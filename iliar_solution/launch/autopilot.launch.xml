@@ -1,0 +1,27 @@
+<launch>
+    <arg name="world_name" default="circuit8.sdf"/>
+    <arg name="circuit_name" default="circuit8.sdf"/>
+    <arg name="world_path" default="$(find-pkg-share iliar_gazebo)/worlds/$(var world_name)"/>
+    
+    <arg name="onnx_filename" default="$(find-pkg-share iliar_solution)/models/dummy_model.onnx"/>
+
+    <include file="$(find-pkg-share iliar_solution)/launch/teleop.launch.xml">
+        <arg name="world" value="$(var world_path)"/>
+        <arg name="circuit" value="$(var circuit_name)"/>
+        <arg name="max_throttle" value="0.3"/>
+    </include>
+
+    <node pkg="iliar_solution" exec="autopilot" output="screen">
+        
+        <param name="model_path" value="$(var onnx_filename)"/>
+        <param name="max_throttle" value="0.10"/> 
+
+        <remap from="left_image"  to="/audibot/left_camera/image_raw/compressed"/>
+        <remap from="front_image" to="/audibot/front_camera/image_raw/compressed"/>
+        <remap from="right_image" to="/audibot/right_camera/image_raw/compressed"/>
+
+        <remap from="steering_cmd" to="/audibot/steering_cmd"/>
+        <remap from="throttle_cmd" to="/audibot/throttle_cmd"/>
+    </node>
+
+</launch>

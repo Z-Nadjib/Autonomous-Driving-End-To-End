@@ -1,0 +1,119 @@
+<launch>
+    <!-- Arguments Generaux -->
+    <arg name="mode" default="teleop" description="Control mode: 'teleop', 'mpc', 'pid'"/>
+    <arg name="circuit" default="circuit3.sdf" description="Circuit world file"/>
+    <arg name="record" default="true" description="Enable/Disable recording"/>
+    <arg name="dataset_path" default="$(env HOME)/iliardataset_rec"/>
+    <arg name="spawn_car" default="true" description="Spawn the car (set to false if world already has it)"/>
+    
+    <!-- Arguments MPC/PID/Control -->
+    <arg name="max_steer" default="2.2"/>
+    <arg name="max_throttle" default="0.2"/> 
+    <arg name="max_brake" default="5000.0"/>
+    
+    <!-- Paramètres spécifiques au MPC -->
+    <arg name="mpc_speed" default="2.0"/>
+    <arg name="mpc_horizon" default="50"/>
+    <arg name="mpc_offset" default="3.5"/>
+    <arg name="mpc_sign" default="1.0"/>
+    <arg name="mpc_dt" default="0.10"/>
+    <arg name="mpc_wheelbase" default="2.7"/>
+    <arg name="mpc_debug" default="true"/>
+
+    <!-- Paramètres spécifiques au PID -->
+    <arg name="pid_target_dist" default="3.5"/>
+    <arg name="pid_target_speed" default="2.0"/>
+    <arg name="pid_kp" default="-0.4"/>
+    <arg name="pid_kd" default="-1.2"/>
+    <arg name="pid_ki" default="0.0"/>
+
+    <!-- Paramètres Joystick / Teleop -->
+    <arg name="joy_axis_steer" default="0"/>
+    <arg name="joy_axis_throttle" default="1"/>
+    <arg name="joy_btn_deadman" default="0"/> <!-- Button A -->
+    <arg name="joy_btn_drive" default="3"/>   <!-- Button Y -->
+    <arg name="joy_btn_reverse" default="1"/> <!-- Button B -->
+
+    <!-- 1. Infrastructure de Base (Simulation + RViz + Path Publisher + Dashboard) -->
+
+    <!-- Simulation -->
+    <include file="$(find-pkg-share iliar_solution)/launch/simu_gui.launch.xml">
+        <arg name="circuit" value="$(var circuit)"/>
+        <arg name="spawn_car" value="$(var spawn_car)"/>
+    </include>
+
+    <!-- Path Publisher -->
+    <node pkg="iliar_solution" exec="path_publisher" output="screen" args="$(find-pkg-share iliar_gazebo)/worlds/$(var circuit)"/>
+
+    <!-- Distance to Path -->
+    <node pkg="iliar_solution" exec="dist_to_path" output="screen">
+        <param name="signed_distance" value="true"/>
+        <param name="base_frame" value="prius"/>
+    </node>
+
+    <!-- Dashboard -->
+    <node pkg="iliar_solution" exec="dashboard" output="screen">
+        <remap from="/mpc/telemetry" to="/telemetry"/>
+    </node>
+
+    <!-- 2. Enregistrement (Optionnel) -->
+    <group if="$(var record)">
+        <node pkg="iliar_solution" exec="record_optimized" output="screen">
+            <remap from="/mpc/telemetry" to="/telemetry"/>
+            <remap from="/steering" to="/audibot/steering_cmd"/>
+            <remap from="/left_image"  to="/audibot/left_camera/image_raw/compressed"/>
+            <remap from="/front_image" to="/audibot/front_camera/image_raw/compressed"/>
+            <remap from="/right_image" to="/audibot/right_camera/image_raw/compressed"/>
+            
+            <param name="dataset_path" value="$(var dataset_path)"/>
+            <param name="circuit_name" value="$(var circuit)"/>
+            <param name="control_mode" value="$(var mode)"/>
+        </node>
+    </group>
+
+    <!-- 3. Modes de Contrôle (Mutuellement Exclusifs) -->
+    
+    <!-- MODE: TELEOP -->
+    <group if="$(eval '\'$(var mode)\' == \'teleop\'')">
+        <node pkg="iliar_solution" exec="teleop_command" output="screen">
+            <param name="max_steer" value="$(var max_steer)"/>
+            <param name="max_throttle" value="$(var max_throttle)"/>
+            <param name="max_brake" value="$(var max_brake)"/>
+            
+            <param name="axis_steering" value="$(var joy_axis_steer)"/>
+            <param name="axis_throttle" value="$(var joy_axis_throttle)"/>
+            <param name="button_deadman" value="$(var joy_btn_deadman)"/>
+            <param name="button_gear_drive" value="$(var joy_btn_drive)"/>
+            <param name="button_gear_reverse" value="$(var joy_btn_reverse)"/>
+        </node>
+    </group>
+
+    <!-- MODE: MPC -->
+    <group if="$(eval '\'$(var mode)\' == \'mpc\'')">
+        <node pkg="iliar_solution" exec="mpc" output="screen">
+            <param name="ref_speed" value="$(var mpc_speed)"/>
+            <param name="horizon" value="$(var mpc_horizon)"/>
+            <param name="lateral_offset" value="$(var mpc_offset)"/>
+            <param name="steer_sign" value="$(var mpc_sign)"/>
+            <param name="dt" value="$(var mpc_dt)"/>
+            <param name="wheelbase" value="$(var mpc_wheelbase)"/>
+            <param name="debug_predictions" value="$(var mpc_debug)"/>
+            
+            <param name="max_throttle" value="$(var max_throttle)"/>
+            <param name="max_steer" value="$(var max_steer)"/>
+            <param name="max_brake" value="$(var max_brake)"/>
+        </node>
+    </group>
+
+    <!-- MODE: PID -->
+    <group if="$(eval '\'$(var mode)\' == \'pid\'')">
+        <node pkg="iliar_solution" exec="path_follower" output="screen">
+            <param name="target_dist_to_centerline" value="$(var pid_target_dist)"/>
+            <param name="target_speed" value="$(var pid_target_speed)"/>
+            <param name="Kp" value="$(var pid_kp)"/>
+            <param name="Kd" value="$(var pid_kd)"/>
+            <param name="Ki" value="$(var pid_ki)"/>
+        </node>
+    </group>
+
+</launch>

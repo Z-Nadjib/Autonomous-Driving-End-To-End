@@ -1,3 +1,5 @@
+<!-- simu_gui.launch.xml -->
+
 <launch>
     <arg name="circuit" default="circuit.sdf"/>
     <arg name="world" default=""/>
@@ -8,7 +10,12 @@
         <arg name="gazebo_gui" value="true"/>
     </include>
 
-    <include file="$(find-pkg-share iliar_gazebo)/launch/spawn_car.launch.xml"/>
+    <arg name="spawn_car" default="true"/>
+    <group if="$(var spawn_car)">
+        <include file="$(find-pkg-share iliar_gazebo)/launch/spawn_car.launch.xml">
+            <arg name="z" value="0.5"/>
+        </include>
+    </group>
     <include file="$(find-pkg-share iliar_solution)/launch/rviz_gui.launch.xml"/>
 
 </launch>

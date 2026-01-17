@@ -1,5 +1,3 @@
-#! coding: utf-8
-
 """
 calcul de la distance entre le robot et la trajectoire
 
@@ -13,7 +11,6 @@ parametres:
     - base_frame (str): le repere de base du robot
 """
 
-# Standard imports
 import sys
 
 import rclpy
@@ -36,19 +33,19 @@ class DistToPath(Node):
         super().__init__("dist_to_path")
 
         # declaration des parametres ros
-        ''' base_frame est le nom du repere du robot par ex prius '''
-        ''' signed_distance determine si on veut une distance signee gauche droite ou absolue '''
+        # base_frame est le nom du repere du robot par ex prius
+        # signed_distance determine si on veut une distance signee gauche droite ou absolue
         self.declare_parameter("base_frame", "base_link")
         self.declare_parameter("signed_distance", False)
 
         # initialisation des outils de transformation tf
-        ''' le buffer stocke l historique des positions '''
-        ''' le listener ecoute les transformations sur le reseau '''
+        # le buffer stocke l historique des positions
+        # le listener ecoute les transformations sur le reseau
         self._tf_buffer = Buffer()
         self._tf_listener = TransformListener(self._tf_buffer, self)
 
         # abonnements et publications
-        ''' on ecoute la route sur road_path et on publie la distance sur dist_to_path '''
+        # on ecoute la route sur road_path et on publie la distance sur dist_to_path
         self.path_sub = self.create_subscription(Path, "/road_path", self.dist_callback, 10)
         self.dist_pub = self.create_publisher(Float64, "/dist_to_path", 10)
 
@@ -57,15 +54,15 @@ class DistToPath(Node):
     # fonction appelee a chaque fois qu on recoit le chemin
     def dist_callback(self, msg):
         # extraction des donnees
-        ''' on recupere la liste des points du chemin '''
-        ''' on recupere les noms des reperes et les parametres '''
+        # on recupere la liste des points du chemin
+        # on recupere les noms des reperes et les parametres
         path = [pstamped.pose for pstamped in msg.poses]
         path_frame = msg.header.frame_id
         base_frame = self.get_parameter("base_frame").value
         signed_distance = self.get_parameter("signed_distance").value
 
         # localisation du robot
-        ''' on demande a tf ou se trouve le robot par rapport au repere du chemin '''
+        # on demande a tf ou se trouve le robot par rapport au repere du chemin
         try:
             trans = self._tf_buffer.lookup_transform(
                 path_frame, base_frame, rclpy.time.Time()
@@ -77,8 +74,8 @@ class DistToPath(Node):
         # fonction lambda pour calculer la distance au carre entre deux points
         fdist = lambda posa, posb: (posa.x - posb.x)**2 + (posa.y - posb.y)**2 + (posa.z - posb.z)**2
 
-        # 1. trouver l index du point le plus proche
-        ''' on parcourt tous les points du chemin pour trouver celui qui est le plus pres du robot '''
+        # trouver l index du point le plus proche
+        # on parcourt tous les points du chemin pour trouver celui qui est le plus pres du robot
         min_dist_2 = sys.float_info.max
         min_idx = 0
         for i, pose in enumerate(path):
@@ -91,7 +88,7 @@ class DistToPath(Node):
         closest_point = path[min_idx].position
         
         # gestion des index circulaires
-        ''' on identifie le point precedent et le point suivant en gerant la boucle du circuit '''
+        # on identifie le point precedent et le point suivant en gerant la boucle du circuit
         prev_idx = min_idx - 1 if min_idx != 0 else len(path) - 1
         next_idx = min_idx + 1 if min_idx != len(path) - 1 else 0
         
@@ -99,8 +96,8 @@ class DistToPath(Node):
         next_point = path[next_idx].position
         
         # selection du bon segment de route
-        ''' on determine si on est entre le point precedent et l actuel ou entre l actuel et le suivant '''
-        ''' le but est de toujours avoir un vecteur oriente vers l avant de la course '''
+        # on determine si on est entre le point precedent et l actuel ou entre l actuel et le suivant
+        # le but est de toujours avoir un vecteur oriente vers l avant de la course
         if fdist(prev_point, object_position) < fdist(next_point, object_position):
             # le deuxieme point le plus proche est derriere nous
             # pour garder le vecteur vers l avant le segment doit etre prev vers closest
@@ -113,7 +110,7 @@ class DistToPath(Node):
             p2_ros = next_point
 
         # conversion vers numpy
-        ''' preparation des coordonnees pour la librairie geometrique '''
+        # preparation des coordonnees pour la librairie geometrique
         p1_array = np.array([p1_ros.x, p1_ros.y])
         p2_array = np.array([p2_ros.x, p2_ros.y])
         car_array = np.array([object_position.x, object_position.y])
@@ -122,14 +119,14 @@ class DistToPath(Node):
         tangent_to_path = geom2d.Segment(p1_array, p2_array)
         
         # calcul de la direction avant
-        ''' si on veut une distance signee on calcule le vecteur directeur du segment '''
+        # si on veut une distance signee on calcule le vecteur directeur du segment
         forward_dir = None
         if signed_distance:
             # le vecteur p1 vers p2 pointe maintenant toujours vers l avant de la route
             forward_dir = p2_array - p1_array
 
         # calcul final de la distance
-        ''' appel a la librairie geom2d pour calculer la distance point ligne '''
+        # appel a la librairie geom2d pour calculer la distance point ligne
         try:
             distance = geom2d.distance_point_line(
                 point=car_array, 
@@ -140,18 +137,18 @@ class DistToPath(Node):
             return
 
         # gestion de la valeur absolue
-        ''' si on ne veut pas de signe on prend la valeur absolue '''
+        # si on ne veut pas de signe on prend la valeur absolue
         if not signed_distance:
             distance = abs(distance)
 
         # publication du resultat
-        ''' creation du message float64 et envoi sur le topic '''
+        # creation du message float64 et envoi sur le topic
         msg_dist = Float64()
         msg_dist.data = float(distance)
         self.dist_pub.publish(msg_dist)
 
 def main(args=None):
-    ''' initialisation de ros et lancement du noeud '''
+    # initialisation de ros et lancement du noeud
     rclpy.init(args=args)
     node = DistToPath()
     try:
