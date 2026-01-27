@@ -1,0 +1,39 @@
+data:
+  root_dir: '/usr/users/ia2vr/ia2vr_23/Datasets/Iliar_record/Data'
+  csv_path: '/usr/users/ia2vr/ia2vr_23/Datasets/Iliar_record/Meta/training_dataset_list.csv'
+  train_csv: '/usr/users/ia2vr/ia2vr_23/Datasets/Iliar_record/Meta/train_split.csv'
+  val_csv: '/usr/users/ia2vr/ia2vr_23/Datasets/Iliar_record/Meta/val_split.csv'
+  test_csv: '/usr/users/ia2vr/ia2vr_23/Datasets/Iliar_record/Meta/test_split.csv'
+  batch_size: 32
+  num_workers: 8
+  valid_ratio: 0.1
+  balance_prob: 0.8
+  balance_threshold: 0.3
+  oversample_factor: 2
+
+nepochs: 8
+patience: 10
+min_delta: 0.0001
+
+logging:
+  logdir: "/usr/users/ia2vr/ia2vr_23/Experiments/logs"
+
+# loss:
+#   name: "MSELoss" # or SmoothL1Loss
+loss:
+  name: "SmoothL1Loss"
+
+optimizer:
+  algo: "Adam"
+  params:
+    lr: 0.0001
+    weight_decay: 0.0001
+
+model:
+  class: PilotNetResNet9Ch # Or PilotNetTransformer, MultiCameraTransformerModel , PilotNetResNet9Ch
+  pretrained: true
+  # Transformer params (ignored if ResNetPilot chosen)
+  d_model: 256
+  nhead: 4
+  num_layers: 2
+  dropout: 0.1

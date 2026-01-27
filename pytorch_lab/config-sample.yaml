@@ -1,0 +1,36 @@
+data:
+  root_dir: '/media/ai/Data/Training/Data/'
+  csv_path: '/media/ai/Data/Training/Resources/Meta/training_dataset_list.csv'
+  batch_size: 32
+  num_workers: 8
+  valid_ratio: 0.1
+  balance_prob: 0.8
+  balance_threshold: 0.3
+  oversample_factor: 2
+
+nepochs: 8
+patience: 10
+min_delta: 0.0001
+
+logging:
+  logdir: "./logs"
+
+# loss:
+#   name: "MSELoss" # or SmoothL1Loss
+loss:
+  name: "SmoothL1Loss"
+
+optimizer:
+  algo: "Adam"
+  params:
+    lr: 0.0001
+    weight_decay: 0.0001
+
+model:
+  class: PilotNetTransformer # Or PilotNetTransformer, MultiCameraTransformerModel , PilotNetResNet9Ch
+  pretrained: true
+  # Transformer params (ignored if ResNetPilot chosen)
+  d_model: 256
+  nhead: 4
+  num_layers: 2
+  dropout: 0.1

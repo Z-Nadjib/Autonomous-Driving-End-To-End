@@ -1,0 +1,9 @@
+*.bin
+*.pt
+*.pth
+*.onnx
+logslurms/
+logs/
+__pycache__/
+.venv/
+.DS_Store
