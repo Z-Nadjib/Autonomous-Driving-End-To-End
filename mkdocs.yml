@@ -1,0 +1,64 @@
+site_name: Projet Boumeh - Documentation
+theme:
+      toggle:
+        icon: material/brightness-7
+        name: Passer au mode sombre
+
+extra_css:
+  - stylesheets/extra.css
+
+theme:
+  name: material
+  language: fr
+  palette:
+    # On force le mode sombre (noir) par défaut
+    - scheme: slate 
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/brightness-4
+        name: Passer au mode clair
+    # Optionnel : Mode clair si besoin
+    - scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/brightness-7
+        name: Passer au mode sombre
+  # Options de mise en page modernes
+  features:
+    # - navigation.instant # Disabled to fix MathJax loading issues
+    - navigation.tracking # Mise à jour de l'URL lors du scroll
+    # - navigation.tabs # Menu horizontal futuriste (Désactivé pour avoir le menu à gauche)
+    - navigation.sections # Organisation par blocs
+    - navigation.top # Bouton "Retour en haut"
+    - search.suggest # Suggestions de recherche intelligentes
+    - search.highlight # Surlignage des résultats
+    - content.code.copy # Bouton de copie pour le code
+    - content.code.annotate # Annotations interactives dans le code
+
+  icon:
+    logo: material/car-connected # Icône de voiture robotisée
+    repo: fontawesome/brands/github
+
+nav:
+  - Overview: index.md
+  - "Phase 1 : Acquisition Données": data_collection.md
+  - "Phase 1 : Pratique & Tutoriel": data_collection_tuto.md
+  - "Phase 2 : Entraînement (Théorie)": training.md
+  - "Phase 2 : Entraînement (Pratique)": training_tuto.md
+  - "Phase 3 : Déploiement (ROS 2)": deployment.md
+  - "Phase 4 : Évaluation": evaluation.md
+
+markdown_extensions:
+  - tables
+  - admonition 
+  - pymdownx.details
+  - pymdownx.superfences 
+  - pymdownx.arithmatex:
+      generic: true
+
+extra_javascript:
+  - javascripts/mathjax.js
+  - https://polyfill.io/v3/polyfill.min.js?features=es6
+  - https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js 

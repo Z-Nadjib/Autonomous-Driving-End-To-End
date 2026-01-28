@@ -1,0 +1,36 @@
+:root [data-md-color-scheme="slate"] {
+    /* Le bandeau du haut (Vrai Vert Foncé - Forest Green) */
+    --md-primary-fg-color: #0bb116;
+    --md-primary-fg-color--dark: #008b00;
+
+    /* Le fond de page (Gris-Noir "Material") */
+    --md-default-bg-color: #121212;
+    --md-default-bg-color--light: #1e1e1e;
+
+    /* Les liens et boutons (Vert émeraude pour le contraste) */
+    --md-accent-fg-color: #2e7d32;
+
+    /* Couleur du code block fond */
+    --md-code-bg-color: #1e1e1e;
+}
+
+:root [data-md-color-scheme="default"] {
+    /* Le bandeau du haut (Vert Foncé également en mode clair) */
+    --md-primary-fg-color: #129c1b;
+    --md-primary-fg-color--dark: #008b00;
+
+    /* Pour le mode clair, on garde le fond blanc par défaut, 
+       mais on s'assure que les accents sont bien verts */
+    --md-accent-fg-color: #2e7d32;
+}
+
+/* Ajout de bordures verticales pour les tableaux */
+.md-typeset table td,
+.md-typeset table th {
+    border-right: 1px solid var(--md-typeset-table-color);
+}
+
+.md-typeset table td:last-child,
+.md-typeset table th:last-child {
+    border-right: none;
+}
