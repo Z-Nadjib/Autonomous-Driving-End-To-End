@@ -20,7 +20,7 @@ class DatasetRecorder(Node):
 
         self.get_logger().info("Recorder (Full Telemetry) started !")
 
-        # configuration chemin et fichier 
+        # configuration chemin et fichier
         self.declare_parameter('circuit_name', 'circuit_inconnu')
         circuit_raw = self.get_parameter('circuit_name').value
         self.circuit_name = circuit_raw.replace('.sdf', '')
@@ -35,7 +35,7 @@ class DatasetRecorder(Node):
         if not os.path.exists(self.output_path):
             os.makedirs(self.output_path, exist_ok=True)
 
-        # variables de donnees 
+        # variables de donnees
         self.chunk_size = 500
         self.chunk_idx = 0
         self.buffer = []
@@ -55,7 +55,7 @@ class DatasetRecorder(Node):
             depth=1,
         )
 
-        # abonnements 
+        # abonnements
         
         # on remplace l'abonnement /steering par /mpc/telemetry
         # cela nous donne acces a toutes les infos du dashboard
@@ -151,11 +151,11 @@ class DatasetRecorder(Node):
 
                     meta = sample['meta']
                     
-                    # nouveau format d'en-tete par sample :
+                    # nouveau format d'entete par sample :
                     # on stocke 6 valeurs flottantes (double) + 3 tailles (ulonglong)
                     # 'ddddddqqq' signifie :
-                    # d=steer, d=thr, d=brake, d=speed, d=cte, d=dcte
-                    # q=sizel, q=sizec, q=sizer
+                    # dsteer, dthr, dbrake, dspeed, dcte, ddcte
+                    # qsizel, qsizec, qsizer
                     
                     header_sample = struct.pack(
                         'ddddddQQQ', 

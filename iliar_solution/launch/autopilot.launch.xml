@@ -1,27 +1,61 @@
 <launch>
-    <arg name="world_name" default="circuit8.sdf"/>
-    <arg name="circuit_name" default="circuit8.sdf"/>
-    <arg name="world_path" default="$(find-pkg-share iliar_gazebo)/worlds/$(var world_name)"/>
-    
-    <arg name="onnx_filename" default="$(find-pkg-share iliar_solution)/models/dummy_model.onnx"/>
+    <!-- Arguments -->
+    <arg name="circuit" default="circuit3.sdf" description="Circuit world file"/>
+    <arg name="onnx_filename" default="$(find-pkg-share iliar_solution)/models/PilotNetResNet.onnx"/>
 
-    <include file="$(find-pkg-share iliar_solution)/launch/teleop.launch.xml">
-        <arg name="world" value="$(var world_path)"/>
-        <arg name="circuit" value="$(var circuit_name)"/>
-        <arg name="max_throttle" value="0.3"/>
+    <!-- 1. Infrastructure de Base (Simulation + RViz) -->
+    <include file="$(find-pkg-share iliar_solution)/launch/simu_gui.launch.xml">
+        <arg name="circuit" value="$(var circuit)"/>
     </include>
 
-    <node pkg="iliar_solution" exec="autopilot" output="screen">
+    <!-- 2. Command Multiplexer (Arbitre de Sécurité) -->
+    <!-- Il ecoute /teleop/* (prioritaire) et /autopilot/* (secondaire) -->
+    <node pkg="iliar_solution" exec="command_mux" output="screen">
+        <param name="timeout" value="0.5"/>
+    </node>
+
+    <!-- 3. Teleoperation (Joystick - Prioritaire) -->
+    <!-- On remap ses sorties pour qu'elles aillent vers le multiplexeur -->
+    <node pkg="iliar_solution" exec="teleop_command" output="screen">
+        <param name="max_steer" value="2.2"/>
+        <param name="max_throttle" value="0.2"/>
         
+        <remap from="/audibot/steering_cmd" to="/teleop/steering_cmd"/>
+        <remap from="/audibot/throttle_cmd" to="/teleop/throttle_cmd"/>
+    </node>
+
+    <!-- 4. Autopilot (IA - Secondaire) -->
+    <!-- On remap aussi ses sorties vers le multiplexeur -->
+    <node pkg="iliar_solution" exec="autopilot" output="screen">
         <param name="model_path" value="$(var onnx_filename)"/>
         <param name="max_throttle" value="0.10"/> 
+        <param name="model_type" value="resnet"/>
 
+        <!-- Inputs Cameras -->
         <remap from="left_image"  to="/audibot/left_camera/image_raw/compressed"/>
         <remap from="front_image" to="/audibot/front_camera/image_raw/compressed"/>
         <remap from="right_image" to="/audibot/right_camera/image_raw/compressed"/>
 
-        <remap from="steering_cmd" to="/audibot/steering_cmd"/>
-        <remap from="throttle_cmd" to="/audibot/throttle_cmd"/>
+        <!-- Sorties Commandes vers MUX -->
+        <remap from="steering_cmd" to="/autopilot/steering_cmd"/>
+        <remap from="throttle_cmd" to="/autopilot/throttle_cmd"/>
+    </node>
+
+    <!-- 5. Outils de visualisation -->
+    <node pkg="iliar_solution" exec="path_publisher" args="$(find-pkg-share iliar_gazebo)/worlds/$(var circuit)"/>
+    
+    <node pkg="iliar_solution" exec="path_dilater" output="screen">
+        <param name="offset" value="3.75"/>
+        <remap from="in_path" to="/road_path"/>
+        <remap from="out_path" to="/lanes/track"/>
+    </node>
+
+    <!-- Outils de métriques de base (optionnel, mais utile) -->
+    <node pkg="iliar_solution" exec="dist_to_path" output="screen">
+        <param name="signed_distance" value="true"/>
+        <param name="base_frame" value="prius"/>
+        <param name="offset" value="0.0"/>
+        <remap from="/road_path" to="/lanes/track"/>
     </node>
 
 </launch>

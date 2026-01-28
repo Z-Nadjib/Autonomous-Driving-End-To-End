@@ -37,6 +37,10 @@ class DistToPath(Node):
         # signed_distance determine si on veut une distance signee gauche droite ou absolue
         self.declare_parameter("base_frame", "base_link")
         self.declare_parameter("signed_distance", False)
+        # Offset a soustraire du calcul (ex: 3.75 pour viser le centre d une voie laterale)
+        self.declare_parameter("offset", 0.0)
+        # Mode automatique : detecte la voie standard la plus proche (3.75, 0.0, 3.75)
+        self.declare_parameter("auto_lane", True)
 
         # initialisation des outils de transformation tf
         # le buffer stocke l historique des positions
@@ -49,7 +53,7 @@ class DistToPath(Node):
         self.path_sub = self.create_subscription(Path, "/road_path", self.dist_callback, 10)
         self.dist_pub = self.create_publisher(Float64, "/dist_to_path", 10)
 
-        self.get_logger().info("DistToPath geom2d : Correction de l'ordre des points active.")
+        self.get_logger().info("DistToPath geom2d : Correction de l ordre des points active.")
 
     # fonction appelee a chaque fois qu on recoit le chemin
     def dist_callback(self, msg):
@@ -140,6 +144,27 @@ class DistToPath(Node):
         # si on ne veut pas de signe on prend la valeur absolue
         if not signed_distance:
             distance = abs(distance)
+        
+        # Soustraction de l offset
+        # Si auto_lane est active, on detecte la voie la plus proche
+        auto_lane = self.get_parameter("auto_lane").value
+        offset = self.get_parameter("offset").value
+
+        if auto_lane:
+            # Voies standards : Droite (3.75), Centre (0.0), Gauche (+3.75)
+            standard_lanes = [-3.75, 0.0, 3.75]
+            # On trouve l offset standard le plus proche de la distance actuelle
+            # (distance contient la distance signee brute par rapport au centre)
+            closest_lane_offset = min(standard_lanes, key=lambda x: abs(distance - x))
+            
+            # On ajuste la distance par rapport a cette voie
+            distance -= closest_lane_offset
+            
+            # Debug info (optionnel, pour verifier)
+            # self.get_logger().info(f"AutoLane: Raw{distance+closest_lane_offset:.2f}, Lane{closest_lane_offset}, CTE{distance:.2f}")
+        else:
+            # Mode manuel classique
+            distance -= offset
 
         # publication du resultat
         # creation du message float64 et envoi sur le topic

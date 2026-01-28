@@ -12,6 +12,7 @@ from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
 from std_msgs.msg import Float64
 from sensor_msgs.msg import CompressedImage
+from nav_msgs.msg import Odometry
 import message_filters
 import onnxruntime as ort
 import numpy as np
@@ -29,6 +30,13 @@ class Autopilot(Node):
         model_path = self.get_parameter('model_path').get_parameter_value().string_value
         self.throttle_val = self.get_parameter('max_throttle').get_parameter_value().double_value
         
+        # etat interne
+        self.current_speed = 0.0
+        self.target_speed = 2.0
+        self.current_cte = 0.0
+        self.last_steer = 0.0
+        self.smoothing = 0.0 
+
         # verification du modele
         if not model_path or not os.path.exists(model_path):
             self.get_logger().error(f"ERREUR: Modele introuvable a : {model_path}")
@@ -64,8 +72,23 @@ class Autopilot(Node):
         )
         self.ts.registerCallback(self.control_callback)
         
+        # abonnement a l'odometrie pour la vitesse et a la distance pour le CTE
+        self.sub_odom = self.create_subscription(Odometry, '/audibot/odom', self.odom_cb, 10)
+        self.sub_dist = self.create_subscription(Float64, '/dist_to_path', self.dist_cb, 10)
+
         self.br = cv_bridge.CvBridge()
-        self.get_logger().info("Autopilot demarre et pret.")
+        self.br = cv_bridge.CvBridge()
+        self.get_logger().info(f"Autopilot demarre. Smoothing: {self.smoothing} (0.0 = Raw)")
+
+    def dist_cb(self, msg):
+        """Met a jour le CTE actuel (Cross Track Error)"""
+        self.current_cte = msg.data
+
+    def odom_cb(self, msg):
+        """Met a jour la vitesse actuelle de la voiture"""
+        vx = msg.twist.twist.linear.x
+        vy = msg.twist.twist.linear.y
+        self.current_speed = np.sqrt(vx**2 + vy**2)
 
     def process_one_image(self, msg):
             """
@@ -74,6 +97,7 @@ class Autopilot(Node):
             
             np_arr = np.frombuffer(msg.data, np.uint8)
             img = cv2.imdecode(np_arr, cv2.IMREAD_COLOR)
+            img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
 
             img = cv2.resize(img, (128, 128)) 
 
@@ -92,7 +116,7 @@ class Autopilot(Node):
         Appele quand les 3 images sont disponibles et synchronisees
         """
         try:
-            # pre-traitement des images
+            # pretraitement des images
             tensor_l = self.process_one_image(left_msg)
             tensor_c = self.process_one_image(front_msg)
             tensor_r = self.process_one_image(right_msg)
@@ -106,17 +130,32 @@ class Autopilot(Node):
 
             # inference
             outputs = self.ort_session.run(None, inputs)
-            
             steering_prediction = float(outputs[0][0])
+            
+            # lissage de la commande pour eviter les oscillations
+            # on fait une moyenne ponderee entre l'ancienne et la nouvelle valeur
+            final_steer = (self.smoothing * self.last_steer) + ((1.0 - self.smoothing) * steering_prediction)
+            self.last_steer = final_steer
             
             # publication des commandes
             msg_steer = Float64()
-            msg_steer.data = steering_prediction
+            msg_steer.data = final_steer
             self.steer_pub.publish(msg_steer)
 
+            # regulation de vitesse simple (proportionnelle) pour limiter a 2m/s
+            # si on est en dessous de 2m/s, on accelere proportionnellement a l'ecart
+            # si on est au dessus, on coupe les gaz
+            target_thr = (self.target_speed - self.current_speed) * 0.4
+            final_thr = max(0.0, min(0.3, target_thr)) # borne entre 0 et 0.3
+
             msg_thr = Float64()
-            msg_thr.data = self.throttle_val
+            msg_thr.data = final_thr
             self.throttle_pub.publish(msg_thr)
+
+            # affichage telemetry
+            self.get_logger().info(
+                f"AUTOPILOT | Vitesse: {self.current_speed:.2f} m/s | CTE: {self.current_cte:+.3f} | Steer: {final_steer:+.3f}"
+            )
 
         except Exception as e:
             self.get_logger().warn(f"Erreur lors de l'inference : {e}")

@@ -1,0 +1,118 @@
+<launch>
+    <!-- Arguments -->
+    <arg name="circuit" default="circuit3.sdf" description="Circuit world file"/>
+
+
+    <!-- 1. Infrastructure de Base (Simulation) -->
+    <include file="$(find-pkg-share iliar_gazebo)/launch/simulation.launch.xml">
+        <arg name="circuit" value="$(var circuit)"/>
+        <arg name="gazebo_gui" value="true"/>
+    </include>
+
+    <include file="$(find-pkg-share iliar_gazebo)/launch/spawn_car.launch.xml">
+    </include>
+
+    <!-- RViz avec configuration d'évaluation -->
+    <node pkg="rviz2" exec="rviz2" args="-d $(find-pkg-share iliar_solution)/config/eval.rviz"/>
+
+    <!-- 2. Path Publisher (Publie le chemin central /road_path) -->
+    <node pkg="iliar_solution" exec="path_publisher" output="screen" args="$(find-pkg-share iliar_gazebo)/worlds/$(var circuit)"/>
+
+    <!-- 3. Path Dilater (Crée le chemin décalé /lanes/track et les lignes de visualisation) -->
+    
+    <!-- Ligne Cible : On utilise l'auto-detection dans dist_to_path, mais pour la visu on garde track (offset 0) -->
+    <node pkg="iliar_solution" exec="path_dilater" output="screen">
+        <param name="offset" value="0.0"/>
+        <remap from="in_path" to="/road_path"/>
+        <remap from="out_path" to="/lanes/track"/>
+    </node>
+
+    <node pkg="iliar_solution" exec="path_dilater" output="screen">
+        <param name="offset" value="3.75"/>
+        <remap from="in_path" to="/road_path"/>
+        <remap from="out_path" to="/lanes/left1"/>
+    </node>
+
+    <!-- Ligne Gauche 2 -->
+    <node pkg="iliar_solution" exec="path_dilater" output="screen">
+        <param name="offset" value="7.5"/>
+        <remap from="in_path" to="/road_path"/>
+        <remap from="out_path" to="/lanes/left_2"/>
+    </node>
+
+    <!-- Ligne Droite 1 -->
+    <node pkg="iliar_solution" exec="path_dilater" output="screen">
+        <param name="offset" value="-3.75"/>
+        <remap from="in_path" to="/road_path"/>
+        <remap from="out_path" to="/lanes/right_1"/>
+    </node>
+
+    <!-- Ligne Droite 2 -->
+    <node pkg="iliar_solution" exec="path_dilater" output="screen">
+        <param name="offset" value="-7.5"/>
+        <remap from="in_path" to="/road_path"/>
+        <remap from="out_path" to="/lanes/right_2"/>
+    </node>
+
+    <!-- 4. Distance to Path (Mesure la déviation par rapport à /lanes/track) -->
+    <node pkg="iliar_solution" exec="dist_to_path" output="screen">
+        <param name="signed_distance" value="true"/>
+        <param name="base_frame" value="prius"/>
+        <param name="offset" value="0.0"/>
+        <param name="auto_lane" value="true"/>
+        <remap from="/road_path" to="/lanes/track"/>
+    </node>
+
+    <!-- 5. Scorer (Calcule min/max/avg de la déviation) -->
+    <node pkg="iliar_solution" exec="scorer" output="screen">
+        <remap from="/serie" to="/dist_to_path"/>
+    </node>
+
+    <!-- 6. Traveled Distance (Mesure la distance parcourue sur le circuit) -->
+    <node pkg="iliar_solution" exec="traveled_distance" output="screen">
+        <param name="base_frame" value="prius"/>
+        <!-- On écoute /road_path par défaut, c'est ce qu'on veut pour la distance totale -->
+    </node>
+
+    <!-- Argument pour le modèle ONNX -->
+    <arg name="onnx_filename" default="$(find-pkg-share iliar_solution)/models/MultiCamTransformer.onnx"/>
+
+    <!-- 7. Systeme de Controle (Mux + Teleop + Autopilot) -->
+    
+    <!-- A. Multiplexeur (Arbitre) -->
+    <node pkg="iliar_solution" exec="command_mux" output="screen">
+        <param name="timeout" value="0.5"/>
+    </node>
+
+    <!-- B. Teleoperation (Prioritaire - Joystick) -->
+    <node pkg="iliar_solution" exec="teleop_command" output="screen">
+        <param name="max_steer" value="2.2"/>
+        <param name="max_throttle" value="0.2"/>
+        <remap from="/audibot/steering_cmd" to="/teleop/steering_cmd"/>
+        <remap from="/audibot/throttle_cmd" to="/teleop/throttle_cmd"/>
+    </node>
+
+    <!-- C. Autopilot (Secondaire - IA) -->
+    <node pkg="iliar_solution" exec="autopilot" output="screen">
+        <param name="model_path" value="$(var onnx_filename)"/>
+        <param name="max_throttle" value="0.10"/> 
+        <param name="model_type" value="resnet"/>
+
+        <!-- Remapping des cameras -->
+        <remap from="left_image"  to="/audibot/left_camera/image_raw/compressed"/>
+        <remap from="front_image" to="/audibot/front_camera/image_raw/compressed"/>
+        <remap from="right_image" to="/audibot/right_camera/image_raw/compressed"/>
+
+        <!-- Commandes vehicule vers MUX -->
+        <remap from="steering_cmd" to="/autopilot/steering_cmd"/>
+        <remap from="throttle_cmd" to="/autopilot/throttle_cmd"/>
+    </node>
+    
+    <!-- 8. Evaluateur (Logs + Graphique) -->
+    <node pkg="iliar_solution" exec="evaluator" output="screen">
+        <param name="circuit_name" value="$(var circuit)"/>
+        <remap from="/traveled_distance/data" to="/traveled_distance"/>
+        <remap from="/dist_to_path/data" to="/dist_to_path"/>
+    </node>
+
+</launch>

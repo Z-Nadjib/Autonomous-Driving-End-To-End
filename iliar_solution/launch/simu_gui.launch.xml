@@ -10,12 +10,8 @@
         <arg name="gazebo_gui" value="true"/>
     </include>
 
-    <arg name="spawn_car" default="true"/>
-    <group if="$(var spawn_car)">
-        <include file="$(find-pkg-share iliar_gazebo)/launch/spawn_car.launch.xml">
-            <arg name="z" value="0.5"/>
+    <include file="$(find-pkg-share iliar_gazebo)/launch/spawn_car.launch.xml">
         </include>
-    </group>
     <include file="$(find-pkg-share iliar_solution)/launch/rviz_gui.launch.xml"/>
 
 </launch>

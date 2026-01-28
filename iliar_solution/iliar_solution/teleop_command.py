@@ -22,14 +22,14 @@ import numpy as np
 from enum import IntEnum
 
 
-#  class pour les modes de boite de vitesse 
-#  0 pour la premiere vitesse heureusment c'est une automatique , 1 pour la marche arriere
+# class pour les modes de boite de vitesse
+# 0 pour la premiere vitesse heureusment c'est une automatique , 1 pour la marche arriere
 
 class Gear(IntEnum):
     DRIVE = 0
     REVERSE = 1
 
-# la classe principale du noeud de teleoperation 
+# la classe principale du noeud de teleoperation
 
 class TeleopNode(Node):
 
@@ -44,8 +44,8 @@ class TeleopNode(Node):
         super().__init__('teleop_command')
 
         # dans cette partie on declare les parametres
-        # c'est plus pratique de passer les parametres comme arguments 
-        # que lancer un colcon build a chaque fois qu'on veut changer 
+        # c'est plus pratique de passer les parametres comme arguments
+        # que lancer un colcon build a chaque fois qu'on veut changer
         # une valeur (temoignage personnel)
         
         # max_steer : angle max de direction
@@ -58,9 +58,9 @@ class TeleopNode(Node):
 
         # axis_steering : index de l'axe de direction sur la manette (horizontal)
         # axis_throttle : index de l'axe de gaz/frein sur la manette (vertical)
-        # button_deadman : index du bouton de securite (deadman) ici on a choisi 0 = a (xbox manette)
-        # button_gear_drive : index du bouton pour passer en mode drive (3 = y)
-        # button_gear_reverse : index du bouton pour passer en mode reverse (1 = b)
+        # button_deadman : index du bouton de securite (deadman) ici on a choisi 0  a (xbox manette)
+        # button_gear_drive : index du bouton pour passer en mode drive (3  y)
+        # button_gear_reverse : index du bouton pour passer en mode reverse (1  b)
 
         self.declare_parameter('axis_steering', 0)
         self.declare_parameter('axis_throttle', 1)
@@ -76,7 +76,7 @@ class TeleopNode(Node):
 
         self.idx_steer = self.get_parameter('axis_steering').value # parametre par defaut 0 , horizontal
         self.idx_throt = self.get_parameter('axis_throttle').value # parametre par defaut 1 , vertical
-        self.idx_deadman = self.get_parameter('button_deadman').value # le boutton a 
+        self.idx_deadman = self.get_parameter('button_deadman').value # le boutton a
         self.idx_drive = self.get_parameter('button_gear_drive').value # le boutton y
         self.idx_reverse = self.get_parameter('button_gear_reverse').value # le boutton b
 
@@ -84,10 +84,10 @@ class TeleopNode(Node):
         # on s'abonne au topic /joy pour recevoir les messages de type joy (manette)
         # on publie les commandes de direction, de gaz, de frein et de boite de vitesse
         # create_subscription/publisher(msg_type, topic_name, callback, qos)
-        #    msg_type : type de message 
-        #    topic_name : nom du topic
-        #    callback : fonction de rappel pour traiter les messages recus
-        #    qos : qualite de service taille de la file d'attente
+        # msg_type : type de message
+        # topic_name : nom du topic
+        # callback : fonction de rappel pour traiter les messages recus
+        # qos : qualite de service taille de la file d'attente
         
         self.joy_sub = self.create_subscription(Joy, '/joy', self.joy_cb, 10) 
         self.pub_steer = self.create_publisher(Float64, '/audibot/steering_cmd', 10)
@@ -96,7 +96,7 @@ class TeleopNode(Node):
         self.pub_gear = self.create_publisher(UInt8, '/audibot/gear_cmd', 10)
         self.pub_telemetry = self.create_publisher(Float64MultiArray, "/telemetry", 10)
 
-        # --- TELEMETRY SUBSCRIPTIONS ---
+        # TELEMETRY SUBSCRIPTIONS
         self.current_speed = 0.0
         self.current_dist = 3.5
         
@@ -133,7 +133,7 @@ class TeleopNode(Node):
     def joy_cb(self, msg: Joy):
 
         # dans cette fonction on traite les messages recus de la manette
-        # dans la ligne create subscription on a defini que les messages recus sont de type joy 
+        # dans la ligne create subscription on a defini que les messages recus sont de type joy
         # et on les recoit en parametre msg et ils seront traites par cette fonction
         # son role est de calculer les commandes en fonction des entrees de la manette
         # et de publier les commandes sur les topics appropries
@@ -145,8 +145,8 @@ class TeleopNode(Node):
         # dans  cette partie on fait de la gestion de la boite de vitesse
         # si le bouton de drive est appuye on passe en mode drive
         # si le bouton de reverse est appuye on passe en mode reverse
-        # if boutton y = appuye : on est en mode drive
-        # elif boutton b = appuye : on est en mode reverse
+        # if boutton y  appuye : on est en mode drive
+        # elif boutton b  appuye : on est en mode reverse
 
         if msg.buttons[self.idx_drive] == 1:
             self.current_gear = Gear.DRIVE
@@ -173,18 +173,18 @@ class TeleopNode(Node):
         # boite de vitesse : on envoie l'etat actuel de la boite de vitesse
         cmd_gear.data = int(self.current_gear)
 
-        #  ici on verifie l'etat du bouton deadman si il est actionne ou pas
+        # ici on verifie l'etat du bouton deadman si il est actionne ou pas
         if msg.buttons[self.idx_deadman] == 0:
-            # si bouton relache : on force l'arret gaz = 0 , frein = max
-            cmd_throt.data = 0.0
-            cmd_brake.data = self.max_brake
+            # si bouton relache : on ne publie RIEN
+            # cela permet au command_mux de detecter le silence et de passer la main a l'autopilot
+            return
         else:
-            # si bouton appuye : on calcule gaz/frein normalement 
-                # raw_val : valeur brute de l'axe de gaz/frein axes vertical entre -1 et 1
+            # si bouton appuye : on calcule gaz/frein normalement
+                # raw_val : valeur brute de l'axe de gaz/frein axes vertical entre 1 et 1
             raw_val = msg.axes[self.idx_throt]
             
             
-            # si raw_val > 0 on est en mode gaz sinon en mode frein 
+            # si raw_val > 0 on est en mode gaz sinon en mode frein
             # on calcule la commande de gaz en multipliant la valeur brute par la valeur max de gaz
             # on calcule la commande de frein en multipliant la valeur absolue de la valeur brute par la valeur max de frein
             if raw_val > 0.0:
@@ -201,7 +201,7 @@ class TeleopNode(Node):
 
         self.pub_gear.publish(cmd_gear)
 
-        # --- publish telemetry ---
+        # publish telemetry
         rx, ry, ryaw = self.get_robot_pose()
         telemetry_data = [
             float(cmd_steer.data),      # Steer

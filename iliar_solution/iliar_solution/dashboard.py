@@ -33,7 +33,7 @@ class Dashboard(Node):
         self.prev_cte = 0.0
         self.first_msg = True
         
-        # subscriptions 
+        # subscriptions
         # recupere le circuit une seule fois
         self.create_subscription(Path, "/road_path", self.path_cb, 10)
         
@@ -74,7 +74,7 @@ class Dashboard(Node):
         self.ln_vel, = self.ax_vel.plot([], [], 'm-', linewidth=2)
         self.ax_vel.set_ylim(0, 10); self.ax_vel.grid(True)
 
-        # erreur laterale 
+        # erreur laterale
         self.ax_err = self.axs[1, 1]; self.ax_err.set_title("Erreur Laterale CTE (m)")
         self.ln_cte, = self.ax_err.plot([], [], 'k-', linewidth=1.5)
         self.ax_err.set_ylim(-8, 8); self.ax_err.grid(True)
@@ -89,7 +89,7 @@ class Dashboard(Node):
             self.path_y = [p.pose.position.y for p in msg.poses]
             self.ln_path.set_data(self.path_x, self.path_y)
             
-            # Auto-zoom initial sur tout le circuit
+            # Autozoom initial sur tout le circuit
             if len(self.path_x) > 0:
                 margin = 20
                 self.ax_map.set_xlim(min(self.path_x)-margin, max(self.path_x)+margin)
@@ -149,7 +149,7 @@ class Dashboard(Node):
         self.car_y = data[6]
         ryaw = data[7]
         
-        # calcul de la ligne verte (transformation local -> global)
+        # calcul de la ligne verte (transformation local > global)
         # le mpc envoie des points relatifs a la voiture, le dashboard doit les placer sur la carte
         local_preds = data[8:]
         gx, gy = [], []
@@ -187,7 +187,7 @@ class Dashboard(Node):
             self.ln_vel.set_data(x, self.hist_v)
             self.ln_cte.set_data(x, self.hist_cte)
             
-            # gestion du cadrage (auto-scroll si pas d'interaction)
+            # gestion du cadrage (autoscroll si pas d'interaction)
             if not is_interacting:
                 n_points = len(x)
                 limit_x = max(10, n_points)

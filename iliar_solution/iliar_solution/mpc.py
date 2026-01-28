@@ -1,7 +1,8 @@
+
 """
 CONTROLEUR MPC FINAL - ILIAR SOLUTION
-Version : "EVALUATION READY"
-- Optimise pour le Dataset "Steering Only"
+Version : PRET POUR EVALUATION
+- Optimise pour le jeu de donnees Steering Only
 - Latence : 0.45s (Anticipation forte)
 - Poids : Penalise le freinage pour forcer le braquage pur a vitesse constante
 """
@@ -23,41 +24,40 @@ class MPCFinal(Node):
     def __init__(self):
         super().__init__("mpc_final")
 
-        # parametres (configurables)
-        self.declare_parameter("horizon", 50)       
+        # parametres de configuration
+        self.declare_parameter("horizon", 30)       
         self.declare_parameter("dt", 0.10)          
         self.declare_parameter("wheelbase", 2.7)    
         self.declare_parameter("lateral_offset", 3.5) 
         self.declare_parameter("steer_sign", 1.0) 
         self.declare_parameter("debug_predictions", False)
 
-        # limites physiques 
+        # limites physiques du vehicule
         self.declare_parameter("ref_speed", 0.0)      
         self.declare_parameter("max_steer", 0.0)      
         self.declare_parameter("max_throttle", 0.0)   
         self.declare_parameter("max_brake", 0.0)   
 
-        # poids (tuning "steering only")
+        # poids de la fonction de cout
+        # reglage specifique pour le braquage seul
         
-        self.w_cte = 1000.0    
-        self.w_epsi = 2000.0 
-
-        self.w_vel = 5000.0  
-
-        self.w_delta = 2000.0   
-        self.w_ddelta = 20000.0 
-
+        self.w_cte = 2000.0    # priorite absolue rester sur la ligne
+        self.w_epsi = 2000.0   # priorite absolue garder le bon cap
+        self.w_vel = 2000.0    # maintien de la vitesse suffisant
+        self.w_delta = 10000.0   # tres bas on autorise les grands angles de braquage
+        self.w_ddelta = 100000.0  # tres bas on autorise les mouvements brusques du volant
+        
         self.w_acc = 2000.0     
         self.w_dacc = 2000.0  
 
-        # variables
+        # variables internes
         self.path = None            
         self.current_speed = 0.0    
         self.last_steer = 0.0       
         self.last_acc = 0.0 
         self.prev_sol = None
         
-        # ros setup
+        # initialisation ros
         self.tf_buffer = Buffer()
         self.tf_listener = TransformListener(self.tf_buffer, self)
         
@@ -103,11 +103,12 @@ class MPCFinal(Node):
         rx, ry, ryaw = self.get_robot_pose()
         if rx is None: return
 
-        # vision (shifted)
+        # vision decalee
+        # on cherche le point le plus proche sur le chemin
         dists = np.sum((self.path - np.array([rx, ry]))**2, axis=1)
         min_idx = np.argmin(dists)
         
-        # on regarde 5 points devant pour eviter les bugs sous la voiture
+        # on regarde 5 points devant pour eviter les bugs d interpolation sous la voiture
         shift = 5 
         idxs = [(min_idx + shift + i*2) % len(self.path) for i in range(15)]
         
@@ -124,14 +125,14 @@ class MPCFinal(Node):
         cte = coeffs[3]               
         epsi = -math.atan(coeffs[2])  
         
-        # check sortie de route
+        # securite sortie de route
         if abs(cte) > 6.0:
             self.get_logger().error(f"SORTIE DE ROUTE (CTE={cte:.1f}m). FREINAGE URGENCE.")
             self.pub_throttle.publish(Float64(data=0.0))
             self.pub_brake.publish(Float64(data=5000.0))
             return
 
-        # parametres
+        # recuperation des parametres physiques
         dt = self.get_parameter("dt").value
         L = self.get_parameter("wheelbase").value
         LIMIT_STEER = self.get_parameter("max_steer").value
@@ -140,9 +141,9 @@ class MPCFinal(Node):
         
         v = max(self.current_speed, 0.1) 
 
-        # latency compensation
-        # on ment au solveur : "tu es deja 0.45s dans le futur"
-        # cela force le braquage avant le virage.
+        # compensation de latence
+        # on projette l etat du vehicule dans le futur
+        # cela permet de braquer avant le virage et non dedans
         latency = 0.45  
         
         pred_px = v * latency
@@ -154,21 +155,21 @@ class MPCFinal(Node):
 
         state_vector = [pred_px, pred_py, pred_psi, pred_v, pred_cte, pred_epsi]
 
-        # solveur
+        # resolution mpc
         steer, acc, mpc_x, mpc_y = self.solve_mpc(state_vector, coeffs)
 
-        # commandes
+        # application des commandes
         sign = self.get_parameter("steer_sign").value
         final_steer = steer * sign
         final_thr = 0.0; final_brake = 0.0
         
         if acc > 0:
             final_thr = min(acc, LIMIT_THROTTLE)
-            if self.current_speed < 0.1: final_thr = 0.5 # Kickstart
+            if self.current_speed < 0.1: final_thr = 0.5 # kickstart pour demarrer
         else:
             final_brake = -acc * 2500.0 
         
-        # clamping
+        # limitation des valeurs
         final_steer = max(min(final_steer, LIMIT_STEER), -LIMIT_STEER)
         final_thr = max(min(final_thr, 1.0), 0.0)
         final_brake = max(min(final_brake, LIMIT_BRAKE), 0.0)
@@ -176,18 +177,18 @@ class MPCFinal(Node):
         self.last_steer = steer
         self.last_acc = acc
 
-        # publication
+        # publication sur les topics
         self.pub_steer.publish(Float64(data=float(final_steer)))
         self.pub_throttle.publish(Float64(data=float(final_thr)))
         self.pub_brake.publish(Float64(data=float(final_brake)))
 
-        # telemetrie dashboard
+        # envoi de la telemetrie pour le dashboard
         telemetry_data = [
             float(final_steer), float(final_thr), float(final_brake), 
             float(self.current_speed), float(cte),
             float(rx), float(ry), float(ryaw)
         ]
-        # on ajoute les predictions au paquet telemetrie si elles existent
+        # ajout des predictions si disponibles
         for px, py in zip(mpc_x, mpc_y):
             telemetry_data.append(px); telemetry_data.append(py)
 
@@ -195,9 +196,9 @@ class MPCFinal(Node):
         msg_telemetry.data = telemetry_data
         self.pub_telemetry.publish(msg_telemetry)
 
-        # debug visuel
+        # visualisation debug
         self.publish_poly(coeffs)
-        # on publie le path visualisable dans rviz si demande
+        # on publie la trajectoire predite dans rviz si l option est activee
         if self.get_parameter("debug_predictions").value:
             self.publish_pred(mpc_x, mpc_y)
 
@@ -216,21 +217,21 @@ class MPCFinal(Node):
             for t in range(N):
                 delta = u[t, 0]; a = u[t, 1]
                 
-                # Cout Principal
+                # cout principal
                 cost += self.w_cte * (ccte**2)
                 cost += self.w_epsi * (cepsi**2)
                 cost += self.w_vel * ((cv - ref_v)**2)
                 
-                # Cout Actionneurs
+                # cout actionneurs
                 cost += self.w_delta * (delta**2)
                 cost += self.w_acc * (a**2)
                 
-                # Cout Douceur
+                # cout confort lissage
                 if t > 0:
                     cost += self.w_ddelta * ((delta - u[t-1, 0])**2)
                     cost += self.w_dacc * ((a - u[t-1, 1])**2)
                 
-                # Modele Bicyclette
+                # modele bicyclette cinematique
                 f_x = coeffs[0]*cx**3 + coeffs[1]*cx**2 + coeffs[2]*cx + coeffs[3]
                 psides = math.atan(3*coeffs[0]*cx**2 + 2*coeffs[1]*cx + coeffs[2])
                 
@@ -253,7 +254,7 @@ class MPCFinal(Node):
         self.prev_sol = res.x
         sol = res.x.reshape((N, 2))
 
-        # reconstruction de la trajectoire predite (optionnel)
+        # reconstruction de la trajectoire predite pour affichage
         mpc_x, mpc_y = [], []
         if self.get_parameter("debug_predictions").value:
             cx, cy, cpsi, cv, ccte, cepsi = state

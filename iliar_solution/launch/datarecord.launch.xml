@@ -4,7 +4,6 @@
     <arg name="circuit" default="circuit3.sdf" description="Circuit world file"/>
     <arg name="record" default="true" description="Enable/Disable recording"/>
     <arg name="dataset_path" default="$(env HOME)/iliardataset_rec"/>
-    <arg name="spawn_car" default="true" description="Spawn the car (set to false if world already has it)"/>
     
     <!-- Arguments MPC/PID/Control -->
     <arg name="max_steer" default="2.2"/>
@@ -39,7 +38,6 @@
     <!-- Simulation -->
     <include file="$(find-pkg-share iliar_solution)/launch/simu_gui.launch.xml">
         <arg name="circuit" value="$(var circuit)"/>
-        <arg name="spawn_car" value="$(var spawn_car)"/>
     </include>
 
     <!-- Path Publisher -->
