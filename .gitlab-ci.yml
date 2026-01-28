@@ -1,6 +1,9 @@
 image: python:3.9-alpine
 
 pages:
+  tags:
+    - linux
+    - small
   script:
     - pip install --upgrade pip
     - pip install mkdocs
