@@ -32,7 +32,7 @@ class Autopilot(Node):
         
         # etat interne
         self.current_speed = 0.0
-        self.target_speed = 2.0
+        self.target_speed = 4.2
         self.current_cte = 0.0
         self.last_steer = 0.0
         self.smoothing = 0.0 
